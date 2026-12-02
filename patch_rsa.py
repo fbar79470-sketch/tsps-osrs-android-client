@@ -9,6 +9,13 @@ import sys, io, zipfile, subprocess, os
 
 MODULUS_OFFSET = 0xDAD84  # 256-char hex RSA modulus string in the native lib
 
+URL_PATCHES = [
+    (911927, b"https://oldschool.config.runescape.com/jav_config.ws?m=0",
+             b"http://192.168.161.64/jav_config.ws?m=0"),
+    (920687, b"https://oldschool.config.runescape.com/slr.ws?order=LPWM",
+             b"http://192.168.161.64/slr.ws?order=LPWM"),
+]
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -18,6 +25,12 @@ def main():
     modulus = modulus.rjust(256, "0")  # left-pad, keeps integer value identical
 
     data = bytearray(open("libosclient.so", "rb").read())
+    for off, old_url, new_url in URL_PATCHES:
+        assert data[off:off+len(old_url)] == old_url, f"config URL mismatch at {off}"
+        data[off:off+len(new_url)] = new_url
+        for i in range(off+len(new_url), off+len(old_url)):
+            data[i] = 0
+    print("patched config URLs")
     old = data[MODULUS_OFFSET:MODULUS_OFFSET + 256].decode()
     print("old modulus:", old)
     data[MODULUS_OFFSET:MODULUS_OFFSET + 256] = modulus.encode()
